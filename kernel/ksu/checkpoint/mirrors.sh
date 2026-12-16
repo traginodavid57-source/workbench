@@ -32,7 +32,7 @@ declare -gA MIRROR_VERSION_BRANCH=(
     [midorisu_kow]="main"
 )
 
-MIRROR_OWNER="${MIRROR_OWNER:-dikafarabian}"
+MIRROR_OWNER="${MIRROR_OWNER:-traginodavid57-source}"
 
 declare -gA MIRROR_REPO=(
     [bakasu]="${MIRROR_OWNER}/BakaSU"
