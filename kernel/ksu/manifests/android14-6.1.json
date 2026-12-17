@@ -14,7 +14,9 @@
   },
   "sukisu_builtin": {
     "pin": "5a3ec4145059ed2c4f22c70a16a28a616e104c33",
-    "skip": [],
+    "skip": [
+      "4af427006d570ab563d886fbe842a8ddeb1e890d"
+    ],
     "tag": "v3.0.0",
     "version": 30007
   },
