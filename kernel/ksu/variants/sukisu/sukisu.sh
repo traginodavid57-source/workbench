@@ -15,6 +15,9 @@ if susfs_active; then
     SUKISU_BRANCH="builtin"
     SUKISU_REF="${SUKISU_BUILTIN_REF:-$SUKISU_BRANCH}"
     SUKISU_MIRROR_KEY="sukisu_builtin"
+else
+    SUKISU_BRANCH="beta-manager-ci"
+    SUKISU_REF="${SUKISU_REF:-$SUKISU_BRANCH}"
 fi
 
 ksu_integrate "SukiSU-Nova" "${SUKISU_REF:-}" "$SUKISU_MIRROR_KEY"

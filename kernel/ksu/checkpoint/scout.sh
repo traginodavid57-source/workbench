@@ -113,7 +113,7 @@ case "$KERNEL_VARIANT" in
             track_commit sukisu_builtin SUKISU_BUILTIN "SukiSU-Nova (manager-ci beta)" beta-manager-ci
             track_susfs susfs_sukisu SUSFS_SUKISU "SuSFS (SukiSU pairing)"
         else
-            track_release sukisu SUKISU "SukiSU-Nova" sukisu_builtin
+            track_commit sukisu SUKISU "SukiSU-Nova (manager-ci beta)" beta-manager-ci
         fi
         ;;
     BAKASU)
