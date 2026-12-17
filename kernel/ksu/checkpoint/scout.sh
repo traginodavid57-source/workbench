@@ -110,7 +110,7 @@ case "$KERNEL_VARIANT" in
         ;;
     SUKISU)
         if susfs_active; then
-            track_commit sukisu_builtin SUKISU_BUILTIN "SukiSU-Nova (manager-ci beta)" beta-manager-ci
+            track_commit sukisu_builtin SUKISU_BUILTIN "SukiSU-Nova (builtin)" builtin
             track_susfs susfs_sukisu SUSFS_SUKISU "SuSFS (SukiSU pairing)"
         else
             track_commit sukisu SUKISU "SukiSU-Nova (manager-ci beta)" beta-manager-ci
