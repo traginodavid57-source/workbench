@@ -147,15 +147,24 @@ def core_features_folds() -> list:
         out.append("</details>")
     return out
 
-def patch_fold(env) -> list:
+def active_patch_rows(env) -> list:
     applied = [t for t in env.get("APPLIED_PATCHES", "").split(",") if t]
+    addon_tokens = [t for t in env.get("ADDONS", "").split(",") if t]
+    skipped_addons = [t for t in env.get("SKIPPED_ADDONS", "").split(",") if t]
     rows = [
         caption.patch_active_line(env, t)
         for t in caption.patch_order()
         if t in applied
     ]
-    if not rows:
-        rows = ["None active this build"]
+    rows += [
+        caption.addon_active_line(env, t)
+        for t in caption.PATCH_LISTED_ADDONS
+        if t in addon_tokens and t not in skipped_addons
+    ]
+    return rows
+
+def patch_fold(env) -> list:
+    rows = active_patch_rows(env) or ["None active this build"]
     body = "".join(f"<tr><td>{html_cell(r)}</td></tr>" for r in rows)
     return [
         "<details>",
@@ -181,6 +190,14 @@ def addon_enabled_chip(env, token: str, link: bool) -> str:
         return chip(version, "primary")
     return f'<tg-button type="url" style="primary" url="{url}">{html_cell(version)}</tg-button>'
 
+def susfs_cell(env) -> str:
+    if env.get("SUSFS_ACTIVE") != "1":
+        return chip("Disable", "danger")
+    versions = [v for v in env.get("SUSFS_VERSIONS", "").split(",") if v]
+    if not versions:
+        return chip("Enable", "success")
+    return " ".join(chip(v, "primary") for v in versions)
+
 def addon_table(env, link_engine: bool = False) -> str:
     addon_tokens = [t for t in env.get("ADDONS", "").split(",") if t]
     skipped_addons = [t for t in env.get("SKIPPED_ADDONS", "").split(",") if t]
@@ -189,7 +206,7 @@ def addon_table(env, link_engine: bool = False) -> str:
     engine_token = caption.resolve_mountless_token(env)
     engine_version = caption.addon_version(env, engine_token) if engine_token else ""
     engine_cell = engine_chip(engine, link_engine, engine_version)
-    rows = [("Mountless Engine", engine_cell)]
+    rows = [("SuSFS", susfs_cell(env)), ("Mountless Engine", engine_cell)]
 
     for token in caption.toggle_addon_order():
         name = caption.addon_display_name(token)
@@ -227,6 +244,13 @@ def changelog_block(env) -> str:
     body = "\n".join(f"\u2022 {e}" for e in entries)
     return "```\n" + body + "\n```"
 
+def patch_code_block(env) -> str:
+    rows = active_patch_rows(env)
+    if not rows:
+        return ""
+    body = "\n".join(f"\u2022 {r}" for r in rows)
+    return "```\nLuminaire Patches\n" + body + "\n```"
+
 def banner_slideshow(banner_ids) -> str:
     slides = "\n".join(f'<img src="tg://photo?id={banner_id}" tg-spoiler/>' for banner_id in banner_ids)
     return f"<tg-slideshow>\n{slides}\n</tg-slideshow>"
@@ -245,7 +269,7 @@ def compose_markdown(env, variants_block, banner_ids=()) -> str:
 
     parts = []
     if build_mode:
-        parts += [build_info_table(env), addon_table(env, link_engine=True), variants_block]
+        parts += [build_info_table(env), patch_code_block(env), addon_table(env, link_engine=True), variants_block]
     else:
         if banner_ids:
             parts.append(banner_slideshow(banner_ids))
