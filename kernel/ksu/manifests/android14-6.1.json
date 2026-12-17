@@ -15,7 +15,7 @@
   "sukisu_builtin": {
     "pin": "c776d8abddc2e67a4cfed5f2b6acff0f6869ada1",
     "skip": [],
-    "tag": "v3.0.0",
+    "tag": "v3.0.0-r1",
     "version": 35196
   },
   "susfs_sukisu": {
