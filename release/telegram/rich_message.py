@@ -79,15 +79,22 @@ def branch_url(env) -> str:
 def html_cell(text: str) -> str:
     return caption.html_escape(str(text)).replace("\n", " ").strip()
 
+def kernel_label(env) -> str:
+    repo = env.get("KERNEL_SOURCE_REPO", "").strip()
+    parts = env.get("LINUX_VER", "").strip().split(".")
+    sublevel = parts[2] if len(parts) > 2 and parts[2].isdigit() else ""
+    if repo and sublevel:
+        return f"{repo}.{sublevel}"
+    return repo or "N/A"
+
 def build_info_table(env) -> str:
     lto_raw = env.get("LTO_MODE", "").strip()
     lto_display = caption.LTO_DISPLAY.get(lto_raw, lto_raw or "N/A")
     lto_chip = chip(lto_display, caption.LTO_CHIP_STYLE.get(lto_raw, ""))
     rows = [
-        ("Kernel", html_cell("Linux " + (env.get("LINUX_VER", "").strip() or "N/A"))),
-        ("Source", link_chip(env.get("KERNEL_SOURCE_REPO", ""), source_repo_url(env))),
+        ("Kernel", link_chip(kernel_label(env), source_repo_url(env))),
         ("Branch", link_chip(env.get("KERNEL_BRANCH", ""), branch_url(env))),
-        ("Toolchain", html_cell(env.get("COMPILER_STRING", "").strip() or "N/A")),
+        ("Toolchain", chip(env.get("COMPILER_STRING", "").strip() or "N/A")),
         ("LTO", lto_chip),
     ]
     body = "".join(f"<tr><td>{html_cell(k)}</td><td>{v}</td></tr>" for k, v in rows)
@@ -124,11 +131,11 @@ def release_url(key: str) -> str:
 
 
 def variant_header(title: str, url: str = "") -> str:
-    action = f'type="url" url="{url}"' if url else 'type="callback_data" data="x"'
-    return (
-        f'<tg-button-row><tg-button {action} '
-        f'style="primary">{html_cell(title)}</tg-button></tg-button-row>'
-    )
+    if url:
+        button = f'<tg-button type="url" style="primary" url="{caption.html_escape_attr(url)}">{html_cell(title)}</tg-button>'
+    else:
+        button = f'<tg-button type="disabled" style="primary">{html_cell(title)}</tg-button>'
+    return f"<table bordered><tr><th>{button}</th></tr></table>"
 
 
 def core_features_folds() -> list:
@@ -234,6 +241,17 @@ def features_details(env) -> str:
     return "\n".join(out)
 
 
+def downloads_details(variants_block: str) -> str:
+    return "\n".join([
+        "<details>",
+        '<summary><tg-button type="disabled" style="primary">'
+        "Download</tg-button></summary>",
+        "",
+        variants_block,
+        "</details>",
+    ])
+
+
 def changelog_block(env) -> str:
     raw = env.get("CHANGELOG", "").strip()
     if not raw:
@@ -269,7 +287,7 @@ def compose_markdown(env, variants_block, banner_ids=()) -> str:
 
     parts = []
     if build_mode:
-        parts += [build_info_table(env), patch_code_block(env), addon_table(env, link_engine=True), variants_block]
+        parts += [build_info_table(env), patch_code_block(env), addon_table(env, link_engine=True), downloads_details(variants_block)]
     else:
         if banner_ids:
             parts.append(banner_slideshow(banner_ids))
@@ -278,7 +296,7 @@ def compose_markdown(env, variants_block, banner_ids=()) -> str:
         parts.append(features_details(env))
         parts.append(build_info_table(env))
         parts.append(addon_table(env, link_engine=True))
-        parts.append(variants_block)
+        parts.append(downloads_details(variants_block))
 
     cl = changelog_block(env)
     if cl:

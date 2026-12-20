@@ -1,66 +1,73 @@
 {
   "kowsu": {
-    "pin": "",
-    "skip": []
+    "pin": "05fa1d8f58f9f31146c317c2e3ecd92eddf8101e",
+    "skip": [],
+    "version": 32800
   },
   "ksu": {
-    "pin": "",
-    "skip": []
+    "pin": "aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15",
+    "skip": [],
+    "version": 32775
   },
   "ksunext": {
-    "pin": "",
-    "skip": []
+    "pin": "ca03c0f9b08dbf74694f3f5480bb39c9df3c43f2",
+    "skip": [],
+    "version": 33767
   },
   "bakasu": {
-    "pin": "",
-    "skip": []
+    "pin": "3048ad8f707e6b72bb9f49da910a1a8e703f085a",
+    "skip": [],
+    "version": 35345
   },
   "sukisu": {
     "pin": "",
     "skip": []
   },
   "sukisu_builtin": {
-    "pin": "",
-    "skip": []
+    "pin": "c776d8abddc2e67a4cfed5f2b6acff0f6869ada1",
+    "skip": [],
+    "version": 35198
   },
   "susfs_kowsu": {
-    "pin": "",
+    "pin": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
     "skip": []
   },
   "susfs_ksu": {
-    "pin": "",
+    "pin": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
     "skip": []
   },
   "susfs_ksunext": {
-    "pin": "",
+    "pin": "ec92fc97087798c8f7b1e1bcb4b09aa899a83509",
     "skip": []
   },
   "susfs_bakasu": {
-    "pin": "",
+    "pin": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
     "skip": []
   },
   "susfs_sukisu": {
-    "pin": "",
+    "pin": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
     "skip": []
   },
   "finasu": {
-    "pin": "",
-    "skip": []
+    "pin": "2021267c6a532ebe46354cfeb6211baf15919d13",
+    "skip": [],
+    "version": 33434
   },
   "susfs_finasu": {
-    "pin": "",
+    "pin": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
     "skip": []
   },
   "midorisu": {
-    "pin": "",
-    "skip": []
+    "pin": "05fa1d8f58f9f31146c317c2e3ecd92eddf8101e",
+    "skip": [],
+    "version": 33840
   },
   "midorisu_kow": {
-    "pin": "",
+    "pin": "a82454020f8a43707b7dd3e4bd07d75dc6bb1847",
     "skip": []
   },
   "susfs_midorisu": {
-    "pin": "",
+    "pin": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
     "skip": []
   }
 }
