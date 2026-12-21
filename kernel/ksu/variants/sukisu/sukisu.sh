@@ -12,7 +12,7 @@ KSU_DIR="${KERNEL_SRC}/KernelSU"
 SUKISU_BRANCH="main"
 SUKISU_MIRROR_KEY="sukisu"
 if susfs_active; then
-    SUKISU_BRANCH="builtin"
+    SUKISU_BRANCH="main"
     SUKISU_REF="${SUKISU_BUILTIN_REF:-$SUKISU_BRANCH}"
     SUKISU_MIRROR_KEY="sukisu_builtin"
 else
