@@ -15,11 +15,11 @@
   "sukisu_builtin": {
     "pin": "c776d8abddc2e67a4cfed5f2b6acff0f6869ada1",
     "skip": [],
-    "tag": "v3.0.1",
+    "tag": "v3.0.0-r1",
     "version": 35207
   },
   "susfs_sukisu": {
-    "pin": "8e40074a7961d44c71500c46957352da448a2030",
+    "pin": "a660a45bb3c41394d62a91b505e003f0ee6c59f5",
     "skip": []
   },
   "ksunext": {
