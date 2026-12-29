@@ -1,0 +1,12 @@
+{
+  "name": "Redmi (malachite)",
+  "soc": "MT6878",
+  "kernel": "6.1",
+  "patches": {
+    "mtk_bypass": {
+      "name": "MTK Bypass Charge",
+      "versions": ["6.1"],
+      "configs": ["CONFIG_MTK_BYPASS"]
+    }
+  }
+}

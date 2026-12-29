@@ -11,6 +11,7 @@ on:
         options:
           - "GKI"
           - "duchamp"
+          - "malachite"
           - "onyx"
       build_system:
         description: "Build System"

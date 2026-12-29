@@ -1,0 +1,197 @@
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index 0bbfe6a7c..47a1982ad 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -9,6 +9,13 @@ menuconfig POWER_SUPPLY
+ 
+ if POWER_SUPPLY
+ 
++config MTK_BYPASS
++	bool "MediaTek built-in bypass charge"
++	depends on ARM64 && MODULES && KALLSYMS && POWER_SUPPLY=y
++	help
++	  Stops battery charging on mtk_charger_framework devices while the
++	  charger keeps powering the system.
++
+ config POWER_SUPPLY_DEBUG
+ 	bool "Power supply debug"
+ 	help
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 0ee8653e8..f17a1694f 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -5,6 +5,8 @@ power_supply-y				:= power_supply_core.o
+ power_supply-$(CONFIG_SYSFS)		+= power_supply_sysfs.o
+ power_supply-$(CONFIG_LEDS_TRIGGERS)	+= power_supply_leds.o
+ 
++obj-$(CONFIG_MTK_BYPASS)	+= mtk_bypass.o
++
+ obj-$(CONFIG_POWER_SUPPLY)	+= power_supply.o
+ obj-$(CONFIG_POWER_SUPPLY_HWMON) += power_supply_hwmon.o
+ obj-$(CONFIG_GENERIC_ADC_BATTERY)	+= generic-adc-battery.o
+diff --git a/drivers/power/supply/mtk_bypass.c b/drivers/power/supply/mtk_bypass.c
+new file mode 100644
+index 000000000..dfcfff9da
+--- /dev/null
++++ b/drivers/power/supply/mtk_bypass.c
+@@ -0,0 +1,160 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Bypass charge for MediaTek mtk_charger_framework, built into the kernel.
++ * Does what "echo 0 1 > /proc/mtk_battery_cmd/current_cmd" does.
++ * Struct offsets are read from the loaded driver's own code; if anything
++ * does not match, nothing is written.
++ */
++#define pr_fmt(fmt) "mtk_bypass: " fmt
++
++#include <linux/init.h>
++#include <linux/kallsyms.h>
++#include <linux/module.h>
++#include <linux/power_supply.h>
++#include <linux/workqueue.h>
++
++#define PERIOD (10 * HZ)
++
++struct charger_device;
++
++static int mode;	/* 0 = off, 1 = on, 2 = auto */
++module_param(mode, int, 0644);
++static int limit = 80;
++module_param(limit, int, 0644);
++
++static struct charger_device *(*get_chg)(const char *name);
++static int (*chg_enable)(struct charger_device *dev, bool en);
++static int (*chg_event)(struct charger_device *dev, u32 event, u32 args);
++static struct charger_device *chg;
++static u8 *info;
++static unsigned long off_flag, off_en, off_dis;
++static bool active;
++
++static unsigned long func_insns(unsigned long addr)
++{
++	unsigned long size = 0, off = 0;
++
++	if (!addr || !kallsyms_lookup_size_offset(addr, &size, &off) || off)
++		return 0;
++	return size / 4;
++}
++
++static bool find_offsets(void)
++{
++	unsigned long show = kallsyms_lookup_name("mtk_chg_current_cmd_show");
++	unsigned long write = kallsyms_lookup_name("mtk_chg_current_cmd_write");
++	const u32 *p;
++	unsigned long i, n;
++
++	off_flag = off_en = off_dis = 0;
++
++	p = (const u32 *)show;
++	n = func_insns(show);
++	for (i = 0; i < n; i++)		/* ldrb w3, [x8, #flag] */
++		if ((p[i] & 0xffc003ff) == 0x39400103)
++			off_flag = (p[i] >> 10) & 0xfff;
++
++	p = (const u32 *)write;
++	n = func_insns(write);
++	for (i = 0; i < n; i++) {
++		if (!off_en && (p[i] & 0xffe0001f) == 0x52800009)	/* mov w9, #imm */
++			off_en = (p[i] >> 5) & 0xffff;
++		if (off_en && !off_dis && (p[i] & 0xffc003ff) == 0x394002e8) /* ldrb w8, [x23, #imm] */
++			off_dis = off_en + ((p[i] >> 10) & 0xfff);
++	}
++
++	return off_flag && off_en && off_dis > off_en;
++}
++
++static bool resolve(void)
++{
++	struct power_supply *psy;
++	u8 *data;
++
++	if (info)
++		return true;
++
++	get_chg = (void *)kallsyms_lookup_name("get_charger_by_name");
++	chg_enable = (void *)kallsyms_lookup_name("charger_dev_enable");
++	chg_event = (void *)kallsyms_lookup_name("charger_dev_do_event");
++	if (!get_chg || !chg_enable || !chg_event || !find_offsets())
++		return false;
++
++	psy = power_supply_get_by_name("mtk-master-charger");
++	if (!psy)
++		return false;
++	data = power_supply_get_drvdata(psy);
++	power_supply_put(psy);
++
++	if (!chg)
++		chg = get_chg("primary_chg");
++	/* the driver keeps chg1_dev at offset 8; refuse any other layout */
++	if (!data || !chg || *(struct charger_device **)(data + 8) != chg)
++		return false;
++
++	info = data;
++	pr_info("ready, offsets flag=%#lx en=%#lx dis=%#lx\n", off_flag, off_en, off_dis);
++	return true;
++}
++
++static int battery_capacity(void)
++{
++	struct power_supply *psy = power_supply_get_by_name("battery");
++	union power_supply_propval val;
++	int ret;
++
++	if (!psy)
++		return -1;
++	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_CAPACITY, &val);
++	power_supply_put(psy);
++	return ret ? -1 : val.intval;
++}
++
++static void set_bypass(bool on)
++{
++	if (on) {
++		info[off_flag] = 1;
++		chg_enable(chg, false);
++		chg_event(chg, 2, 0);	/* discharge */
++	} else {
++		info[off_flag] = 0;
++		if (!info[off_dis])
++			chg_enable(chg, !info[off_en]);
++		chg_event(chg, 1, 0);	/* recharge */
++	}
++	if (active != on)
++		pr_info("bypass %s\n", on ? "on" : "off");
++	active = on;
++}
++
++static void bypass_work(struct work_struct *work);
++static DECLARE_DELAYED_WORK(bypass_dwork, bypass_work);
++
++static void bypass_work(struct work_struct *work)
++{
++	int m = READ_ONCE(mode);
++	int lim = clamp(READ_ONCE(limit), 20, 100);
++	bool want = false;
++	int cap;
++
++	/* mode 0 and never enabled: do not look at the driver at all */
++	if ((m || active) && resolve()) {
++		cap = battery_capacity();
++		if (m == 1)
++			want = cap > 15;
++		else if (m == 2)
++			want = cap >= lim || (active && cap > lim - 3);
++
++		if (want || active)
++			set_bypass(want);
++	}
++
++	queue_delayed_work(system_power_efficient_wq, &bypass_dwork, PERIOD);
++}
++
++static int __init mtk_bypass_init(void)
++{
++	queue_delayed_work(system_power_efficient_wq, &bypass_dwork, PERIOD);
++	return 0;
++}
++late_initcall(mtk_bypass_init);
