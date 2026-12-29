@@ -31,10 +31,10 @@ index 0ee8653e8..f17a1694f 100644
  obj-$(CONFIG_GENERIC_ADC_BATTERY)	+= generic-adc-battery.o
 diff --git a/drivers/power/supply/mtk_bypass.c b/drivers/power/supply/mtk_bypass.c
 new file mode 100644
-index 000000000..dfcfff9da
+index 000000000..c5dd5e926
 --- /dev/null
 +++ b/drivers/power/supply/mtk_bypass.c
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,164 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Bypass charge for MediaTek mtk_charger_framework, built into the kernel.
@@ -150,9 +150,13 @@ index 000000000..dfcfff9da
 +static void set_bypass(bool on)
 +{
 +	if (on) {
++		bool changed = !active || !info[off_flag];
++
 +		info[off_flag] = 1;
 +		chg_enable(chg, false);
-+		chg_event(chg, 2, 0);	/* discharge */
++		/* the event wakes the charger thread: only send it on a change */
++		if (changed)
++			chg_event(chg, 2, 0);	/* discharge */
 +	} else {
 +		info[off_flag] = 0;
 +		if (!info[off_dis])

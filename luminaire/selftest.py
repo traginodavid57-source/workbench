@@ -23,7 +23,7 @@ from luminaire.kernel.core import patch_mkcompile_h, patch_module_bypass, patch_
 from luminaire.ksu.checkpoint.engine import derive_checkpoint_components
 from luminaire.ksu.checkpoint.proposals import _component_label
 from luminaire.ksu.checkpoint.manifest import _resolve_component
-from luminaire.ksu.mirrors import mirror_repo, mirror_source_url, mirror_susfs_prefix
+from luminaire.ksu.mirrors import mirror_repo, mirror_owner, mirror_source_url, mirror_susfs_prefix
 from luminaire.ksu.runner import finalize_version_display
 from luminaire.ksu.quirks import restore_statx_error_check, strip_statx_error_check
 from luminaire.ksu.deinline import deinline_patch
@@ -417,9 +417,9 @@ class PatchAndKsuTests(_IsolatedEnvCase):
 
         catalog = features.mirror_catalog()
         self.assertEqual(len(catalog), 16)
-        self.assertEqual(mirror_repo("ksu", features), "dikafarabian/KernelSU")
-        self.assertEqual(mirror_repo("midorisu_kow", features), "dikafarabian/MidoriSU")
-        self.assertEqual(mirror_repo("susfs_ksunext", features), "dikafarabian/susfs4ksu")
+        self.assertEqual(mirror_repo("ksu", features), f"{mirror_owner()}/KernelSU")
+        self.assertEqual(mirror_repo("midorisu_kow", features), f"{mirror_owner()}/MidoriSU")
+        self.assertEqual(mirror_repo("susfs_ksunext", features), f"{mirror_owner()}/susfs4ksu")
         self.assertEqual(mirror_source_url("susfs_ksunext", features, "6.1"), "https://gitlab.com/pershoot/susfs4ksu.git")
         self.assertEqual(mirror_susfs_prefix("susfs_ksunext", features, "6.1"), "pershoot/")
         self.assertEqual(mirror_susfs_prefix("susfs_ksunext", features, "6.6"), "")

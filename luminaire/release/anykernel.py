@@ -33,7 +33,8 @@ def package_anykernel(ctx: BuildContext) -> None:
     if not ctx.sublevel:
         fail("SUBLEVEL is not set — branding may not have run correctly!")
 
-    ctx.zip_name = f"Ak3-{ctx.kernel_version}.{ctx.sublevel}-{ctx.variant_label}-R{ctx.github_run_number}.zip"
+    device = f"-{ctx.features.device_name}" if ctx.features.device_name else ""
+    ctx.zip_name = f"Ak3-{ctx.kernel_version}.{ctx.sublevel}{device}-{ctx.variant_label}-R{ctx.github_run_number}.zip"
     ak3_cache = ctx.home / "ak3-cache"
 
     shutil.rmtree(ctx.tool_ak3_dir, ignore_errors=True)
