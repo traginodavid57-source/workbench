@@ -91,6 +91,17 @@ def run_device(ctx: BuildContext) -> None:
                 if not hidden:
                     ctx.skipped_patches.append(feature)
                 continue
+            conflicts = [
+                addon for addon in meta.get("conflicts_with_addons", [])
+                if addon in ctx.addons_requested
+                and ctx.features.supports_version("addons", addon, ctx.kernel_version)
+                and not ctx.features.device_disables("addons", addon)
+            ]
+            if conflicts:
+                skip(f"{feature}: conflicts with selected addon(s) {', '.join(conflicts)}")
+                if not hidden:
+                    ctx.skipped_patches.append(feature)
+                continue
             applied = _apply_device_patch(ctx, device, feature, meta)
             if not hidden:
                 if applied:

@@ -11,6 +11,7 @@
       "name": "Bypass Charging",
       "versions": ["6.6"],
       "configs": ["CONFIG_MCA_BYPASS"],
+      "conflicts_with_addons": ["bypasscharge"],
       "hidden": true
     },
     "banner": {

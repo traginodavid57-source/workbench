@@ -24,7 +24,7 @@ NESTED_KEYS = {
     "extras": {"key", "repo", "upstream", "branch", "version_branch"},
 }
 DEVICE_REQUIRED = {"name", "soc", "kernel", "patches"}
-DEVICE_PATCH_KEYS = {"name", "versions", "configs", "hidden", "kleaf_only", "disable"}
+DEVICE_PATCH_KEYS = {"name", "versions", "configs", "hidden", "kleaf_only", "disable", "conflicts_with_addons"}
 VERSION_KEYS = {"android", "android_number", "telegram_thread", "kabi"}
 
 
@@ -94,6 +94,9 @@ def validate(root: Path) -> list[str]:
         for patch_id, patch in device.get("patches", {}).items():
             errors += _keys(f"{where} patch {patch_id}", patch, DEVICE_PATCH_KEYS, {"name", "versions"})
             errors += _known_versions(f"{where} patch {patch_id}", patch.get("versions", []), versions)
+            for addon in patch.get("conflicts_with_addons", []):
+                if addon not in metas["addons"]:
+                    errors.append(f"{where} patch {patch_id}: unknown conflicting addon '{addon}'")
 
     text = (root / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
     inputs = _workflow_inputs(text)

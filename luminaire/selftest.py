@@ -8,17 +8,21 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import time
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from luminaire.build.branding import _ensure_scmversion_support, _set_defconfig_localversion
 from luminaire.build.compile import build_kleaf_args, prune_disabled_rust_modules
 from luminaire.build.defconfig import apply_defconfig_kleaf, apply_fragment_to_defconfig, extract_default_lsm
 from luminaire.build.verify import _find_kleaf_config, _find_kleaf_release, verify_build
 from luminaire.context import BuildContext, parse_build_system
+from luminaire.kernel.runner import run_device
 from luminaire.kernel.core import patch_mkcompile_h, patch_module_bypass, patch_openssl3_compat
 from luminaire.ksu.checkpoint.engine import derive_checkpoint_components
 from luminaire.ksu.checkpoint.proposals import _component_label
@@ -355,7 +359,8 @@ class PatchAndKsuTests(_IsolatedEnvCase):
     def test_registry_autodiscovery_and_feature_scripts(self) -> None:
         features = Features.load(REPO_ROOT)
         self.assertEqual(len(features.tokens("patches")), 10)
-        self.assertEqual(len(features.tokens("addons")), 5)
+        self.assertEqual(len(features.tokens("addons")), 6)
+        self.assertIn("bypasscharge", features.tokens("addons"))
         self.assertEqual(len(features.tokens("ksu")), 7)
         self.assertIn("bore", features.probes())
         links = features.telegram_links()
@@ -381,6 +386,91 @@ class PatchAndKsuTests(_IsolatedEnvCase):
         self.assertIsNotNone(mglru_mod)
         assert mglru_mod is not None
         self.assertTrue(callable(getattr(mglru_mod, "patch_mglru_vmscan", None)))
+
+    def test_bypass_charge_native_integration(self) -> None:
+        features = Features.load(REPO_ROOT, device="GKI")
+        for version in ("6.1", "6.6", "6.12"):
+            self.assertTrue(features.supports_version("addons", "bypasscharge", version))
+        for version in ("5.10", "5.15"):
+            self.assertFalse(features.supports_version("addons", "bypasscharge", version))
+        feature_dir = features.feature_dir("addons", "bypasscharge")
+        mod = load_feature_module(feature_dir)
+        assert mod is not None
+        with tempfile.TemporaryDirectory() as tmp_str:
+            root = Path(tmp_str)
+            supply = root / "drivers/power/supply"
+            supply.mkdir(parents=True)
+            header = root / "include/linux/power_supply.h"
+            header.parent.mkdir(parents=True)
+            header.write_text("/* no native behaviour */\n")
+            kconfig = supply / "Kconfig"
+            kconfig.write_text("menuconfig POWER_SUPPLY\n")
+            makefile = supply / "Makefile"
+            makefile.write_text("obj-y += power_supply.o\n")
+            defconfig = root / "gki_defconfig"
+            defconfig.write_text("")
+            ctx = SimpleNamespace(kernel_src=root, defconfig_path=defconfig, expected_configs=set())
+            with self.assertRaises(LuminaireError):
+                mod.apply(ctx, feature_dir)
+            self.assertFalse((supply / "gki_bypass_charge.c").exists())
+            header.write_text("\n".join((
+                "POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR",
+                "POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE",
+                "POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO",
+                "power_supply_am_i_supplied",
+                "power_supply_property_is_writeable",
+            )))
+            self.assertTrue(mod.apply(ctx, feature_dir))
+            self.assertTrue(mod.apply(ctx, feature_dir))  # idempotent
+            self.assertEqual(kconfig.read_text().count("config GKI_BYPASS_CHARGE"), 1)
+            self.assertEqual(makefile.read_text().count("gki_bypass_charge.o"), 1)
+            self.assertEqual(ctx.expected_configs, {"CONFIG_POWER_SUPPLY=y", "CONFIG_GKI_BYPASS_CHARGE=y"})
+            self.assertEqual((supply / "gki_bypass_charge.c").read_bytes(),
+                             (feature_dir / "src/gki_bypass_charge.c").read_bytes())
+
+    def test_bypass_charge_legacy_exclusion(self) -> None:
+        for device, version, legacy in (("malachite", "6.1", "mtk_bypass"), ("onyx", "6.6", "bypasscharging")):
+            features = Features.load(REPO_ROOT, device=device)
+            for addons, expect_legacy in ((["bypasscharge"], False), ([], True)):
+                ctx = SimpleNamespace(features=features, kernel_version=version,
+                                      addons_requested=addons, skipped_patches=[], applied_patches=[])
+                with patch("luminaire.kernel.runner._apply_device_patch", return_value=True) as apply_dev:
+                    run_device(ctx)
+                applied = [call.args[2] for call in apply_dev.call_args_list]
+                self.assertEqual(legacy in applied, expect_legacy)
+
+    def test_bypass_charge_policy(self) -> None:
+        cc = shutil.which("cc")
+        if not cc:
+            self.skipTest("host C compiler not installed")
+        source = REPO_ROOT / "features/addons/bypasscharge/tests/policy_test.c"
+        with tempfile.TemporaryDirectory() as tmp_str:
+            output = Path(tmp_str) / "policy_test"
+            subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(output)], check=True)
+            subprocess.run([str(output)], check=True)
+
+    def test_bypass_charge_mock_controller(self) -> None:
+        cc = shutil.which("cc")
+        if not cc:
+            self.skipTest("host C compiler not installed")
+        feature = REPO_ROOT / "features/addons/bypasscharge"
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = Path(tmp_str)
+            includes = tmp / "linux"
+            includes.mkdir()
+            for line in (feature / "src/gki_bypass_charge.c").read_text().splitlines():
+                if line.startswith("#include <linux/"):
+                    name = line.split("/", 1)[1].split(">", 1)[0]
+                    body = '#include_next <linux/errno.h>\n' if name == "errno.h" else '#include "mock_kernel.h"\n'
+                    (includes / name).write_text(body)
+            output = tmp / "controller_test"
+            subprocess.run([
+                cc, "-std=gnu11", "-Wall", "-Wextra", "-Werror",
+                "-Wno-unused-parameter", "-Wno-unused-function", "-Wno-unused-const-variable",
+                f"-I{tmp}", f"-I{feature / 'tests'}",
+                str(feature / "tests/controller_test.c"), "-o", str(output),
+            ], check=True)
+            subprocess.run([str(output)], check=True)
 
     def test_metadata_and_workflow_contract(self) -> None:
         self.assertEqual(validate(REPO_ROOT), [])

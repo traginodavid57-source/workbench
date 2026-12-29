@@ -1,0 +1,6 @@
+{
+  "name": "GKI Bypass Charge (experimental)",
+  "order": 70,
+  "versions": ["6.1", "6.6", "6.12"],
+  "probe": "gki_bypass_init"
+}

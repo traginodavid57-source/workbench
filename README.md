@@ -8,6 +8,7 @@ Modular Android GKI kernel build framework powered by a pure-stdlib Python CLI a
 - **Dual Build Systems:** Builds with **Kleaf (AOSP)** or **Make** (AOSP, Cirrus, Neutron, WeebX, ZyC Clang) across `NONE`, `THIN`, and `FULL` LTO modes with full KMI and BTF preserved.
 - **Root Solutions:** Integrates KernelSU, KowSU, KernelSU-Next, SukiSU-Nova, BakaSU, FinaSU, MidoriSU (with optional SuSFS), and Vanilla.
 - **Feature-First Architecture:** Self-contained plugins under `features/` and target profiles under `devices/` with automatic registry discovery and zero hardcoded feature lists in the core engine.
+- **Experimental GKI charge inhibit:** Optional native-driver controller on 6.1, 6.6 and 6.12; disabled at runtime until explicitly requested. See [GKI Bypass Charge](features/addons/bypasscharge/README.md).
 - **Built-In Verification:** Post-build checks validate `kernel.release`, final `.config` options, and `System.map` symbol probes, alongside a local CLI self-test suite.
 
 ## Structure
